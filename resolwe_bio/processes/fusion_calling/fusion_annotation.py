@@ -25,23 +25,6 @@ ARRIBA_COLUMNS = (
     "retained_protein_domains",
 )
 
-SNAPSHOT_SECTIONS = ("versions", "civic")
-
-EVIDENCE_KEYS = (
-    "evidence_id",
-    "profile",
-    "disease",
-    "therapies",
-    "therapy_interaction_type",
-    "type",
-    "direction",
-    "level",
-    "significance",
-    "source_type",
-    "citation_id",
-    "nct_ids",
-)
-
 ANNOTATION_COLUMNS = (
     "civic_match",
     "civic_best_levels",
@@ -86,77 +69,6 @@ def clean_gene(name):
     if name == "." or "(" in name or "," in name:
         return None
     return name.strip().upper()
-
-
-def normalize_key(key):
-    """Return a snapshot fusion key with upper-case gene symbols.
-
-    The ``v`` placeholder for any fusion partner keeps its case.
-    """
-    return "::".join(
-        gene if gene == "v" else gene.strip().upper() for gene in key.split("::")
-    )
-
-
-def evidence_item_error(item):
-    """Return what is wrong with a CIViC evidence item, or ``None``."""
-    if not isinstance(item, dict):
-        return "is not an object"
-    for key in EVIDENCE_KEYS:
-        if not isinstance(item.get(key), str):
-            return f"has no text value for '{key}'"
-    if not item["evidence_id"].isdigit():
-        return "has an evidence_id that is not a number"
-    if item["source_type"] == "PubMed" and not item["citation_id"].isdigit():
-        return "has a PubMed citation_id that is not a number"
-    return None
-
-
-def section_error(name, section):
-    """Return what is wrong with a snapshot section, or ``None``."""
-    if not isinstance(section, dict):
-        return f"The section '{name}' is not an object."
-    for key, value in section.items():
-        if name == "civic":
-            if not isinstance(value, list):
-                return f"The CIViC evidence of {key} is not a list."
-            for item in value:
-                error = evidence_item_error(item)
-                if error:
-                    return f"A CIViC evidence item of {key} {error}."
-    return None
-
-
-def snapshot_error(snapshot):
-    """Return what is wrong with a knowledge base snapshot, or ``None``."""
-    if not isinstance(snapshot, dict):
-        return "The knowledge base snapshot is not a JSON object."
-    missing_sections = [
-        section for section in SNAPSHOT_SECTIONS if section not in snapshot
-    ]
-    if missing_sections:
-        return (
-            "The knowledge base snapshot has no section: "
-            f"{', '.join(missing_sections)}."
-        )
-    for name in SNAPSHOT_SECTIONS:
-        error = section_error(name, snapshot[name])
-        if error:
-            return f"The knowledge base snapshot is not valid. {error}"
-    version = snapshot["versions"].get("snapshot")
-    if not isinstance(version, str) or not version:
-        return "The knowledge base snapshot has no version."
-    return None
-
-
-def normalize_snapshot(snapshot):
-    """Return the snapshot with upper-case gene symbols in the fusion keys."""
-    return {
-        "versions": snapshot["versions"],
-        "civic": {
-            normalize_key(key): value for key, value in snapshot["civic"].items()
-        },
-    }
 
 
 def orientation_known(row):
@@ -320,7 +232,7 @@ def event_flags(gene1, gene2, fusion_type):
 
 
 def find_record(records, gene1, gene2, known_orientation):
-    """Return how a fusion matches a knowledge base section, and the record.
+    """Return how a fusion matches the records of fusions, and the record.
 
     The match is ``exact`` for the record of ``gene1::gene2`` and
     ``reciprocal`` for the record of ``gene2::gene1``. When the 5' gene is
@@ -405,7 +317,7 @@ def annotate_fusions(rows, snapshot):
 
 
 def summarize(rows, snapshot):
-    """Return the snapshot versions and the match counts of annotated fusions."""
+    """Return the CIViC release and the match counts of annotated fusions."""
     return {
         "versions": snapshot["versions"],
         "fusions": len(rows),
@@ -426,8 +338,7 @@ def summarize(rows, snapshot):
 class FusionAnnotation(Process):
     """Add clinical annotation to gene fusions detected by Arriba.
 
-    Each fusion keeps its Arriba columns and gets the following annotation
-    from a knowledge base snapshot:
+    Each fusion keeps its Arriba columns and gets the following annotation:
 
     - Clinical evidence from [CIViC](https://civicdb.org) for the fusion and
       for CIViC profiles that hold for any fusion partner (e.g. ``v::RET
@@ -458,27 +369,10 @@ class FusionAnnotation(Process):
     empty when no fusion of the sample has retained domains, because Arriba
     then most likely ran without a protein domains file.
 
-    The snapshot is a JSON file with two sections:
-
-    - ``versions`` describes the snapshot. It must include the key
-      ``snapshot`` with the snapshot version and should record the version
-      and the license of each source.
-    - ``civic`` maps a fusion to a list of evidence items with the text keys
-      ``evidence_id``, ``profile``, ``disease``, ``therapies``,
-      ``therapy_interaction_type``, ``type``, ``direction``, ``level``,
-      ``significance``, ``source_type``, ``citation_id`` and ``nct_ids``.
-
-    A fusion key is ``GENE1::GENE2`` with the 5' gene first and ``v`` for any
-    fusion partner. Gene symbols match regardless of case. The process cannot
-    check the following rules, so the snapshot builder has to follow them:
-
-    - Include only accepted CIViC evidence.
-    - Include only CIViC profiles that describe a fusion alone. Leave out
-      profiles that combine a fusion with another variant.
-    - Include only sources whose license allows the intended use.
-
-    The process reads only the snapshot, so the results do not change until
-    the snapshot changes.
+    The CIViC evidence comes from a data object of the ``civic-fusions``
+    process, which imports it from the files of a CIViC release. The process
+    reads only this data object, so the results do not change until the
+    CIViC release changes.
     """
 
     slug = "fusion-annotation"
@@ -509,10 +403,9 @@ class FusionAnnotation(Process):
             label="Gene fusions detected by Arriba",
         )
 
-        snapshot = DataField(
-            data_type="file",
-            label="Knowledge base snapshot",
-            description="Knowledge base snapshot in JSON format.",
+        civic_fusions = DataField(
+            data_type="fusionkb:civic",
+            label="CIViC fusion evidence",
         )
 
     class Output:
@@ -520,25 +413,19 @@ class FusionAnnotation(Process):
 
         annotated_fusions = FileField(label="Annotated fusions")
         summary = FileField(label="Annotation summary")
-        snapshot_version = StringField(label="Knowledge base snapshot version")
+        civic_release = StringField(label="CIViC release")
 
     def run(self, inputs, outputs):
-        """Annotate fusions with the knowledge base snapshot."""
+        """Annotate fusions with the CIViC fusion evidence."""
 
         fusions_file = Path(inputs.fusions.output.fusions.path)
         name = fusions_file.name[: -len(".tsv.gz")]
         annotated_file = f"{name}_annotated.tsv.gz"
         summary_file = f"{name}_annotation_summary.json"
 
-        try:
-            snapshot = json.loads(Path(inputs.snapshot.output.file.path).read_text())
-        except ValueError:
-            self.error("The knowledge base snapshot is not a valid JSON file.")
-
-        error = snapshot_error(snapshot)
-        if error:
-            self.error(error)
-        snapshot = normalize_snapshot(snapshot)
+        snapshot = json.loads(
+            Path(inputs.civic_fusions.output.snapshot.path).read_text()
+        )
 
         with gzip.open(fusions_file, "rt", newline="") as handle:
             reader = csv.DictReader(handle, delimiter="\t")
@@ -567,4 +454,4 @@ class FusionAnnotation(Process):
 
         outputs.annotated_fusions = annotated_file
         outputs.summary = summary_file
-        outputs.snapshot_version = snapshot["versions"]["snapshot"]
+        outputs.civic_release = inputs.civic_fusions.output.release

@@ -30,6 +30,150 @@
     "type": "Predictive"
    }
   ],
+  "EML4::ALK": [
+   {
+    "citation_id": "20979473",
+    "direction": "Supports",
+    "disease": "Lung Adenocarcinoma",
+    "evidence_id": "262",
+    "level": "C",
+    "nct_ids": "",
+    "profile": "EML4::ALK Fusion",
+    "significance": "Sensitivity/Response",
+    "source_type": "PubMed",
+    "therapies": "Crizotinib",
+    "therapy_interaction_type": "",
+    "type": "Predictive"
+   },
+   {
+    "citation_id": "23181703",
+    "direction": "Supports",
+    "disease": "Lung Acinar Adenocarcinoma",
+    "evidence_id": "1121",
+    "level": "C",
+    "nct_ids": "",
+    "profile": "EML4::ALK Fusion",
+    "significance": "Resistance",
+    "source_type": "PubMed",
+    "therapies": "Erlotinib",
+    "therapy_interaction_type": "",
+    "type": "Predictive"
+   },
+   {
+    "citation_id": "17625570",
+    "direction": "Supports",
+    "disease": "Lung Non-small Cell Carcinoma",
+    "evidence_id": "1188",
+    "level": "D",
+    "nct_ids": "",
+    "profile": "EML4::ALK Fusion",
+    "significance": "Sensitivity/Response",
+    "source_type": "PubMed",
+    "therapies": "WHI-P154",
+    "therapy_interaction_type": "",
+    "type": "Predictive"
+   },
+   {
+    "citation_id": "21258415",
+    "direction": "Supports",
+    "disease": "Lung Non-small Cell Carcinoma",
+    "evidence_id": "1203",
+    "level": "D",
+    "nct_ids": "",
+    "profile": "EML4::ALK Fusion",
+    "significance": "Sensitivity/Response",
+    "source_type": "PubMed",
+    "therapies": "Retaspimycin Hydrochloride,Crizotinib",
+    "therapy_interaction_type": "Combination",
+    "type": "Predictive"
+   },
+   {
+    "citation_id": "22912387",
+    "direction": "Supports",
+    "disease": "Lung Non-small Cell Carcinoma",
+    "evidence_id": "1206",
+    "level": "D",
+    "nct_ids": "",
+    "profile": "EML4::ALK Fusion",
+    "significance": "Sensitivity/Response",
+    "source_type": "PubMed",
+    "therapies": "Alvespimycin,Crizotinib",
+    "therapy_interaction_type": "Combination",
+    "type": "Predictive"
+   },
+   {
+    "citation_id": "20979469",
+    "direction": "Supports",
+    "disease": "Lung Non-small Cell Carcinoma",
+    "evidence_id": "1207",
+    "level": "C",
+    "nct_ids": "NCT00585195",
+    "profile": "EML4::ALK Fusion",
+    "significance": "Sensitivity/Response",
+    "source_type": "PubMed",
+    "therapies": "Crizotinib",
+    "therapy_interaction_type": "",
+    "type": "Predictive"
+   },
+   {
+    "citation_id": "26554404",
+    "direction": "Supports",
+    "disease": "Lung Non-small Cell Carcinoma",
+    "evidence_id": "1332",
+    "level": "D",
+    "nct_ids": "",
+    "profile": "EML4::ALK Fusion",
+    "significance": "Sensitivity/Response",
+    "source_type": "PubMed",
+    "therapies": "Lorlatinib",
+    "therapy_interaction_type": "",
+    "type": "Predictive"
+   },
+   {
+    "citation_id": "32600123",
+    "direction": "Supports",
+    "disease": "Malignant Pleural Mesothelioma",
+    "evidence_id": "9228",
+    "level": "C",
+    "nct_ids": "",
+    "profile": "EML4::ALK Fusion",
+    "significance": "Sensitivity/Response",
+    "source_type": "PubMed",
+    "therapies": "Alectinib",
+    "therapy_interaction_type": "",
+    "type": "Predictive"
+   }
+  ],
+  "KIF5B::RET": [
+   {
+    "citation_id": "23584301",
+    "direction": "Supports",
+    "disease": "Lung Adenocarcinoma",
+    "evidence_id": "698",
+    "level": "C",
+    "nct_ids": "",
+    "profile": "KIF5B::RET Fusion",
+    "significance": "Sensitivity/Response",
+    "source_type": "PubMed",
+    "therapies": "Vandetanib",
+    "therapy_interaction_type": "",
+    "type": "Predictive"
+   },
+   {
+    "citation_id": "25982012",
+    "direction": "Supports",
+    "disease": "Lung Adenocarcinoma",
+    "evidence_id": "1622",
+    "level": "C",
+    "nct_ids": "NCT01582191",
+    "profile": "KIF5B::RET Fusion",
+    "significance": "Sensitivity/Response",
+    "source_type": "PubMed",
+    "therapies": "Everolimus,Vandetanib",
+    "therapy_interaction_type": "Combination",
+    "type": "Predictive"
+   }
+  ],
   "v::RET": [
    {
     "citation_id": "27825636",
@@ -188,8 +332,7 @@
   ]
  },
  "versions": {
-  "civic_downloaded": "2026-11-25",
   "civic_license": "CC0 1.0",
-  "snapshot": "test-2026-11-25"
+  "civic_release": "nightly-2026-11-28"
  }
 }

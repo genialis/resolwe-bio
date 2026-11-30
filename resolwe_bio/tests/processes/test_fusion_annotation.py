@@ -1,6 +1,5 @@
 from pathlib import Path
 
-from resolwe.flow.models import Data
 from resolwe.test import tag_process, with_resolwe_host
 
 from resolwe_bio.utils.test import KBBioProcessTestCase
@@ -11,7 +10,7 @@ class FusionAnnotationProcessorTestCase(KBBioProcessTestCase):
     @tag_process("fusion-annotation")
     def test_fusion_annotation(self):
         arriba_folder = Path("arriba") / "input"
-        input_folder = Path("fusion_annotation") / "input"
+        civic_folder = Path("civic_fusions") / "input"
         output_folder = Path("fusion_annotation") / "output"
 
         with self.preparation_stage():
@@ -68,10 +67,13 @@ class FusionAnnotationProcessorTestCase(KBBioProcessTestCase):
                 },
             )
 
-            snapshot = self.run_process(
-                process_slug="upload-file",
-                input_={
-                    "src": input_folder / "snapshot.json",
+            civic_fusions = self.run_process(
+                "civic-fusions",
+                {
+                    "evidence": civic_folder
+                    / "AcceptedClinicalEvidenceSummaries.tsv.gz",
+                    "variants": civic_folder / "VariantSummaries.tsv.gz",
+                    "release": "nightly-2026-11-28",
                 },
             )
 
@@ -79,7 +81,7 @@ class FusionAnnotationProcessorTestCase(KBBioProcessTestCase):
             "fusion-annotation",
             {
                 "fusions": arriba.id,
-                "snapshot": snapshot.id,
+                "civic_fusions": civic_fusions.id,
             },
         )
 
@@ -94,18 +96,4 @@ class FusionAnnotationProcessorTestCase(KBBioProcessTestCase):
             "summary",
             output_folder / "expected_annotation_summary.json",
         )
-        self.assertFields(annotation, "snapshot_version", "test-2026-11-25")
-
-        annotation = self.run_process(
-            "fusion-annotation",
-            {
-                "fusions": arriba.id,
-                "snapshot": known_fusions_file.id,
-            },
-            Data.STATUS_ERROR,
-        )
-
-        self.assertEqual(
-            annotation.process_error,
-            ["The knowledge base snapshot is not a valid JSON file."],
-        )
+        self.assertFields(annotation, "civic_release", "nightly-2026-11-28")

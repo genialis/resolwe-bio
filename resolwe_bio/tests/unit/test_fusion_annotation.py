@@ -1,5 +1,3 @@
-import copy
-
 from django.test import SimpleTestCase
 
 from resolwe_bio.processes.fusion_calling.fusion_annotation import (
@@ -8,9 +6,7 @@ from resolwe_bio.processes.fusion_calling.fusion_annotation import (
     best_levels,
     clean_gene,
     in_frame_kinase_fusion,
-    normalize_snapshot,
     retained_kinase_domain,
-    snapshot_error,
     summarize_evidence,
 )
 
@@ -71,7 +67,7 @@ def annotate(row, domains_reported=True):
 
 
 SNAPSHOT = {
-    "versions": {"snapshot": "test"},
+    "versions": {"civic_release": "test"},
     "civic": {
         "KIF5B::RET": [
             evidence(
@@ -268,50 +264,3 @@ class FusionAnnotationTestCase(SimpleTestCase):
         annotate_fusions(rows, SNAPSHOT)
 
         self.assertEqual([row["in_frame_kinase_fusion"] for row in rows], ["no", "yes"])
-
-    def test_snapshot_keys_match_regardless_of_case(self):
-        snapshot = copy.deepcopy(SNAPSHOT)
-        snapshot["civic"] = {"C2orf44::Alk": [evidence("C2orf44::ALK Fusion", "B")]}
-
-        annotation = annotate_fusion(
-            fusion("C2orf44", "ALK"), normalize_snapshot(snapshot), True
-        )
-
-        self.assertEqual(annotation["civic_match"], "exact")
-
-    def test_normalized_snapshot_keeps_the_any_partner_placeholder(self):
-        self.assertEqual(
-            sorted(normalize_snapshot(SNAPSHOT)["civic"]),
-            ["KIF5B::RET", "KMT2A::v", "v::RET"],
-        )
-
-    def test_valid_snapshot_has_no_error(self):
-        self.assertIsNone(snapshot_error(SNAPSHOT))
-
-    def test_malformed_snapshot_gives_an_error(self):
-        def changed(section, value):
-            snapshot = copy.deepcopy(SNAPSHOT)
-            snapshot[section] = value
-            return snapshot
-
-        no_civic = copy.deepcopy(SNAPSHOT)
-        del no_civic["civic"]
-        cases = {
-            "is not a JSON object": [],
-            "has no section: civic": no_civic,
-            "The section 'versions' is not an object": changed("versions", "snapshot"),
-            "has no version": changed("versions", {"snapshot": ""}),
-            "The CIViC evidence of A::B is not a list": changed("civic", {"A::B": {}}),
-            "has no text value for 'nct_ids'": changed(
-                "civic", {"A::B": [evidence("A::B Fusion", "A", nct_ids=None)]}
-            ),
-            "has a PubMed citation_id that is not a number": changed(
-                "civic", {"A::B": [evidence("A::B Fusion", "A", citation_id="")]}
-            ),
-            "has an evidence_id that is not a number": changed(
-                "civic", {"A::B": [evidence("A::B Fusion", "A", evidence_id="EID1")]}
-            ),
-        }
-        for message, snapshot in cases.items():
-            with self.subTest(message=message):
-                self.assertIn(message, snapshot_error(snapshot))
