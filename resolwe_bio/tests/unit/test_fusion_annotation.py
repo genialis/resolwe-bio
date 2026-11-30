@@ -120,7 +120,6 @@ SNAPSHOT = {
         ],
         "KMT2A::v": [evidence("KMT2A::v Fusion", "A", "Diagnostic")],
     },
-    "normal_tissue": {"CTBS::GNG5": ["GTEx_recurrent_StarF2019"]},
 }
 
 
@@ -214,16 +213,6 @@ class FusionAnnotationTestCase(SimpleTestCase):
                 self.assertEqual(annotation["flags"], flags)
                 self.assertEqual(annotation["civic_match"], "")
                 self.assertEqual(annotation["civic_any_partner_profiles"], "")
-
-    def test_fusion_seen_in_healthy_tissue_is_flagged(self):
-        for gene1, gene2 in (("CTBS", "GNG5"), ("GNG5", "CTBS")):
-            with self.subTest(gene1=gene1):
-                annotation = annotate(fusion(gene1, gene2, "deletion/read-through"))
-
-                self.assertEqual(
-                    annotation["normal_tissue_sources"], "GTEx_recurrent_StarF2019"
-                )
-                self.assertEqual(annotation["flags"], "read_through,seen_in_normal")
 
     def test_fusion_without_findings_has_no_flags(self):
         self.assertEqual(annotate(fusion("KIF5B", "RET"))["flags"], "")
@@ -321,9 +310,6 @@ class FusionAnnotationTestCase(SimpleTestCase):
             ),
             "has an evidence_id that is not a number": changed(
                 "civic", {"A::B": [evidence("A::B Fusion", "A", evidence_id="EID1")]}
-            ),
-            "The healthy-tissue sources of A::B are not a list": changed(
-                "normal_tissue", {"A::B": "GTEx"}
             ),
         }
         for message, snapshot in cases.items():

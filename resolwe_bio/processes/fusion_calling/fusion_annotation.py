@@ -25,7 +25,7 @@ ARRIBA_COLUMNS = (
     "retained_protein_domains",
 )
 
-SNAPSHOT_SECTIONS = ("versions", "civic", "normal_tissue")
+SNAPSHOT_SECTIONS = ("versions", "civic")
 
 EVIDENCE_KEYS = (
     "evidence_id",
@@ -57,7 +57,6 @@ ANNOTATION_COLUMNS = (
     "civic_any_partner_nct_ids",
     "retained_kinase_domain",
     "in_frame_kinase_fusion",
-    "normal_tissue_sources",
     "flags",
 )
 
@@ -125,8 +124,6 @@ def section_error(name, section):
                 error = evidence_item_error(item)
                 if error:
                     return f"A CIViC evidence item of {key} {error}."
-        elif name == "normal_tissue" and not isinstance(value, list):
-            return f"The healthy-tissue sources of {key} are not a list."
     return None
 
 
@@ -154,12 +151,12 @@ def snapshot_error(snapshot):
 
 def normalize_snapshot(snapshot):
     """Return the snapshot with upper-case gene symbols in the fusion keys."""
-    normalized = {"versions": snapshot["versions"]}
-    for name in ("civic", "normal_tissue"):
-        normalized[name] = {
-            normalize_key(key): value for key, value in snapshot[name].items()
-        }
-    return normalized
+    return {
+        "versions": snapshot["versions"],
+        "civic": {
+            normalize_key(key): value for key, value in snapshot["civic"].items()
+        },
+    }
 
 
 def orientation_known(row):
@@ -388,17 +385,8 @@ def annotate_fusion(row, snapshot, domains_reported):
     )
 
     flags = event_flags(gene1, gene2, row["type"])
-    two_genes = gene1 is not None and gene2 is not None and gene1 != gene2
-
-    if two_genes:
-        normal_tissue = snapshot["normal_tissue"]
-        normal_sources = normal_tissue.get(f"{gene1}::{gene2}") or normal_tissue.get(
-            f"{gene2}::{gene1}"
-        )
-        if normal_sources:
-            annotation["normal_tissue_sources"] = ",".join(normal_sources)
-            flags.append("seen_in_normal")
     annotation["flags"] = ",".join(flags)
+    two_genes = gene1 is not None and gene2 is not None and gene1 != gene2
 
     # CIViC fusion profiles describe fusions of two genes that can yield a
     # chimeric protein, so they do not apply to other events.
@@ -431,7 +419,6 @@ def summarize(rows, snapshot):
         "in_frame_kinase_fusion": sum(
             row["in_frame_kinase_fusion"] == "yes" for row in rows
         ),
-        "seen_in_normal": sum(bool(row["normal_tissue_sources"]) for row in rows),
         "flagged": sum(bool(row["flags"]) for row in rows),
     }
 
@@ -450,11 +437,9 @@ class FusionAnnotation(Process):
       ClinicalTrials.gov identifiers.
     - The retained protein kinase domain and whether the fusion is an in-frame
       kinase fusion, which requires a fully retained kinase domain.
-    - Sources that report the fusion in healthy tissue.
     - Flags that affect the interpretation: ``intergenic``, ``same_gene``,
-      ``itd`` (internal tandem duplication), ``read_through``,
-      ``no_chimeric_protein`` (genes fused head-to-head or tail-to-tail) and
-      ``seen_in_normal``.
+      ``itd`` (internal tandem duplication), ``read_through`` and
+      ``no_chimeric_protein`` (genes fused head-to-head or tail-to-tail).
 
     CIViC fusion profiles describe fusions of two genes that can yield a
     chimeric protein. Events flagged ``intergenic``, ``same_gene``, ``itd`` or
@@ -473,7 +458,7 @@ class FusionAnnotation(Process):
     empty when no fusion of the sample has retained domains, because Arriba
     then most likely ran without a protein domains file.
 
-    The snapshot is a JSON file with three sections:
+    The snapshot is a JSON file with two sections:
 
     - ``versions`` describes the snapshot. It must include the key
       ``snapshot`` with the snapshot version and should record the version
@@ -482,7 +467,6 @@ class FusionAnnotation(Process):
       ``evidence_id``, ``profile``, ``disease``, ``therapies``,
       ``therapy_interaction_type``, ``type``, ``direction``, ``level``,
       ``significance``, ``source_type``, ``citation_id`` and ``nct_ids``.
-    - ``normal_tissue`` maps a fusion to a list of sources.
 
     A fusion key is ``GENE1::GENE2`` with the 5' gene first and ``v`` for any
     fusion partner. Gene symbols match regardless of case. The process cannot
