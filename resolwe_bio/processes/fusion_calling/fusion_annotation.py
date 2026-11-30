@@ -435,6 +435,7 @@ class FusionAnnotation(Process):
         missing_columns = [column for column in ARRIBA_COLUMNS if column not in columns]
         if missing_columns:
             self.error(f"The fusions file has no column: {', '.join(missing_columns)}.")
+            return
 
         annotate_fusions(rows, snapshot)
 
