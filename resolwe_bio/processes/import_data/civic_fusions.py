@@ -39,7 +39,8 @@ EVIDENCE_COLUMNS = {
     "nct_ids": "nct_ids",
 }
 
-EVIDENCE_DIRECTIONS = ("Supports", "Does Not Support")
+# CIViC gives the direction "N/A" to evidence of the type Predisposing.
+EVIDENCE_DIRECTIONS = ("Supports", "Does Not Support", "N/A")
 
 EVIDENCE_LEVELS = ("A", "B", "C", "D", "E")
 
@@ -180,7 +181,10 @@ class CivicFusions(Process):
     The evidence is selected by these rules:
 
     - Only molecular profiles that are a fusion alone are kept. Profiles that
-      combine a fusion with another variant are left out.
+      combine a fusion with other variants or fusions (``AND``, ``OR``,
+      ``NOT``) are left out.
+    - Only variants that CIViC records as fusions are kept. Gene variants such
+      as ``Rearrangement`` name no fusion partners and are left out.
     - The fusion partners are taken from the CIViC variant summaries. A
       partner that can be any gene is written as ``v``, e.g. ``v::RET``.
     - Fusions with specific exons and fusions with an unidentified partner
@@ -259,6 +263,7 @@ class CivicFusions(Process):
             )
         except ValueError as error:
             self.error(str(error))
+            return
 
         snapshot_file = "civic_fusions.json"
         Path(snapshot_file).write_text(

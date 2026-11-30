@@ -148,6 +148,13 @@ class CivicFusionsTestCase(SimpleTestCase):
                 with self.assertRaisesMessage(ValueError, message):
                     fusion_evidence(rows, {"269": "KIF5B::RET"})
 
+    def test_evidence_without_a_direction_is_kept(self):
+        rows = [evidence("698", "269", evidence_direction="N/A")]
+
+        fusions = fusion_evidence(rows, {"269": "KIF5B::RET"})
+
+        self.assertEqual(fusions["KIF5B::RET"][0]["direction"], "N/A")
+
     def test_citation_of_another_source_type_need_not_be_a_number(self):
         rows = [evidence("698", "269", source_type="ASCO", citation_id="")]
 
