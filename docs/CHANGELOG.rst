@@ -13,6 +13,13 @@ Unreleased
 
 Added
 -----
+- Add ``protein_domains_file`` input to the ``arriba`` process and the
+  ``gene-fusion-calling-arriba`` workflow to report the protein domains that
+  each fusion retains
+- Add ``fusion-annotation`` process that adds clinical evidence from CIViC
+  and the retained kinase domain to gene fusions detected by Arriba
+- Add ``civic-fusions`` process that imports the evidence for gene fusions
+  from the files of a CIViC release
 
 Changed
 -------
