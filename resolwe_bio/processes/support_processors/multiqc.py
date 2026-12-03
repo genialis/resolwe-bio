@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import zipfile
+from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -417,6 +418,67 @@ def update_generalstats_table(sample_names, reports):
         json.dump(counts_json, out_file)
 
 
+BOWTIE2_SECTIONS_CONFIG = "bowtie2_sections_config.yml"
+
+
+def link_bowtie2_reports(reports, module_order):
+    """Link Bowtie 2 reports so that MultiQC reports all of them.
+
+    MultiQC derives the sample name from the report file name, so the Bowtie 2
+    reports of one sample end up with the same name and MultiQC keeps only the
+    one it reads last, in file system order. This happens when a sample is
+    aligned to more than one genome, e.g. to the species and the spike-in
+    genome in the Cut & Run workflow. In that case, put the reports of each
+    genome in a separate directory and give each genome its own section.
+
+    :param reports: tuples of sample directory, report path, species and build
+    :param module_order: MultiQC module order to append the sections to
+
+    :return: path to the MultiQC configuration file with the sections, or
+        ``None`` if every sample is aligned to a single genome
+    """
+    genomes_per_sample = defaultdict(set)
+    for sample_dir, _, species, build in reports:
+        genomes_per_sample[sample_dir].add((species, build))
+
+    if all(len(genomes) == 1 for genomes in genomes_per_sample.values()):
+        for sample_dir, report_path, _, _ in reports:
+            name = os.path.basename(report_path)
+            create_symlink(report_path, os.path.join(sample_dir, name))
+        return None
+
+    genomes = sorted({(species, build) for _, _, species, build in reports})
+    section_dirs = {
+        genome: f"bowtie2_genome_{index}"
+        for index, genome in enumerate(genomes, start=1)
+    }
+
+    for sample_dir, report_path, species, build in reports:
+        report_dir = os.path.join(sample_dir, section_dirs[(species, build)])
+        os.makedirs(report_dir, exist_ok=True)
+        name = os.path.basename(report_path)
+        create_symlink(report_path, os.path.join(report_dir, name))
+
+    sections = [
+        {
+            "bowtie2": {
+                "name": f"Bowtie 2 ({species}, {build})",
+                "anchor": section_dir,
+                "info": "This section shows the alignment statistics for reads "
+                f"aligned to the {species} ({build}) genome.",
+                "path_filters": [f"*/{section_dir}/*"],
+            }
+        }
+        for (species, build), section_dir in section_dirs.items()
+    ]
+    with open(BOWTIE2_SECTIONS_CONFIG, "w") as handle:
+        yaml.safe_dump(
+            {"module_order": module_order + sections}, handle, sort_keys=False
+        )
+
+    return BOWTIE2_SECTIONS_CONFIG
+
+
 def _filter_and_rename_columns(df, column_map):
     """Filter, apply a scaling factor and rename columns based on provided specifications."""
     selected_columns = []
@@ -662,7 +724,7 @@ class MultiQC(Process):
     }
     category = "QC"
     data_name = "MultiQC report"
-    version = "1.28.3"
+    version = "1.28.4"
     persistence = Persistence.CACHED
 
     class Input:
@@ -749,6 +811,7 @@ class MultiQC(Process):
         star_quantification_reports = []
         qorts_samples = []
         qorts_reports = []
+        bowtie2_reports = []
 
         config_file = "/opt/resolwebio/assets/multiqc_config.yml"
         with open(config_file) as handle:
@@ -854,6 +917,12 @@ class MultiQC(Process):
                         create_markdup_plot(markdup_samples, markdup_reports)
                 except AttributeError:
                     pass
+
+            elif d.process.type == "data:alignment:bam:bowtie2:":
+                # Linked after all inputs are known, see link_bowtie2_reports.
+                bowtie2_reports.append(
+                    (sample_dir, d.output.stats.path, d.output.species, d.output.build)
+                )
 
             elif d.process.type == "data:alignment:bam:bqsr:":
                 name = os.path.basename(d.output.recal_table.path)
@@ -1013,6 +1082,13 @@ class MultiQC(Process):
 
         create_summary_table(samples, species, build)
 
+        bowtie2_config = link_bowtie2_reports(
+            reports=bowtie2_reports,
+            module_order=(
+                mqc_config.get("module_order", []) if inputs.advanced.config else []
+            ),
+        )
+
         if qorts_samples and qorts_reports:
             create_coverage_plot(sample_names=qorts_samples, reports=qorts_reports)
 
@@ -1038,6 +1114,11 @@ class MultiQC(Process):
 
         if inputs.advanced.config:
             args.extend(["-c", config_file])
+
+        # Must come after the Genialis configuration: MultiQC replaces the
+        # module order with the one from the last configuration file.
+        if bowtie2_config:
+            args.extend(["-c", bowtie2_config])
 
         if inputs.advanced.cl_config:
             args.extend(["--cl-config", inputs.advanced.cl_config])

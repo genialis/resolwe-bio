@@ -1,3 +1,4 @@
+import csv
 import os
 from pathlib import Path
 
@@ -799,6 +800,108 @@ re-save-file lane_attributes "${NAME}".txt
             },
         )
         self.assertFileExists(multiqc, "report")
+
+    @tag_process("multiqc")
+    def test_multiqc_bowtie2_multiple_genomes(self):
+        def read_alignment_rates(multiqc, file_name):
+            report_data = multiqc.location.get_path(
+                filename=multiqc.output["report_data"]["dir"]
+            )
+            with open(Path(report_data) / file_name) as handle:
+                return {
+                    row["Sample"]: float(row["overall_alignment_rate"])
+                    for row in csv.DictReader(handle, delimiter="\t")
+                }
+
+        with self.preparation_stage():
+            process = Process.objects.create(
+                name="Upload bowtie2 data mock process",
+                requirements={
+                    "expression-engine": "jinja",
+                    "resources": {
+                        "network": True,
+                    },
+                    "executor": {
+                        "docker": {
+                            "image": "public.ecr.aws/genialis/resolwebio/base:ubuntu-22.04-14112023",
+                        },
+                    },
+                },
+                entity_type="sample",
+                contributor=self.contributor,
+                type="data:alignment:bam:bowtie2:",
+                input_schema=[
+                    {"name": "src", "type": "basic:file:"},
+                    {"name": "species", "type": "basic:string:"},
+                    {"name": "build", "type": "basic:string:"},
+                ],
+                output_schema=[
+                    {"name": "stats", "type": "basic:file:"},
+                    {"name": "species", "type": "basic:string:"},
+                    {"name": "build", "type": "basic:string:"},
+                ],
+                run={
+                    "language": "bash",
+                    "program": r"""
+re-import {{ src.file_temp|default(src.file) }} {{ src.file }} "txt" "txt" 0.1 extract
+re-save-file stats "${NAME}".txt
+re-save species "{{ species }}"
+re-save build "{{ build }}"
+""",
+                },
+            )
+
+            # Report names as produced by the Cut & Run workflow, where the
+            # species genome is aligned with trimmed and the spike-in genome
+            # with untrimmed reads. Both names are cleaned to "cnr_sample".
+            species_alignment = self.run_process(
+                process.slug,
+                {
+                    "src": "multiqc/cnr_sample_downsampled_trim_report.txt",
+                    "species": "Homo sapiens",
+                    "build": "GRCh38",
+                },
+            )
+            spikein_alignment = self.run_process(
+                process.slug,
+                {
+                    "src": "multiqc/cnr_sample_downsampled_report.txt",
+                    "species": "Escherichia coli",
+                    "build": "ASM584v2",
+                },
+            )
+            spikein_alignment.entity = species_alignment.entity
+            spikein_alignment.save()
+            sample = Sample.objects.get(data=species_alignment)
+            sample.name = "Cut and Run sample"
+            sample.save()
+
+        # A single genome per sample keeps the default Bowtie 2 section.
+        multiqc = self.run_process(
+            "multiqc",
+            {"data": [species_alignment.id], "advanced": {"config": True}},
+        )
+        self.assertEqual(
+            read_alignment_rates(multiqc, "multiqc_bowtie2.txt"),
+            {"cnr_sample": 90.0},
+        )
+
+        # Each genome gets its own section, in sorted (species, build) order.
+        multiqc = self.run_process(
+            "multiqc",
+            {
+                "data": [species_alignment.id, spikein_alignment.id],
+                "advanced": {"config": True},
+            },
+        )
+        self.assertEqual(
+            read_alignment_rates(multiqc, "multiqc_bowtie2_bowtie2_genome_1.txt"),
+            {"cnr_sample": 2.0},
+        )
+        self.assertEqual(
+            read_alignment_rates(multiqc, "multiqc_bowtie2_bowtie2_genome_2.txt"),
+            {"cnr_sample": 90.0},
+        )
 
     @tag_process("seqtk-sample-single", "seqtk-sample-paired")
     def test_seqtk_sample(self):

@@ -21,6 +21,10 @@ Fixed
 -----
 - Pin ``isort`` below version 10 so that its pre-releases, which CI
   installs, do not change the import order that the linters check
+- Report Bowtie 2 alignments of a sample to different genomes, such as the
+  species and spike-in alignments of ``workflow-cutnrun``, in separate
+  sections of the ``multiqc`` report. Previously only one of them, chosen
+  at random, was reported for each sample
 
 
 ===================
