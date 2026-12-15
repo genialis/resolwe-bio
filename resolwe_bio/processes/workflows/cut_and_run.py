@@ -33,7 +33,7 @@ class WorkflowCUTnRUN(Process):
         "expression-engine": "jinja",
     }
     data_name = "{{ reads|name|default('?') }}"
-    version = "3.0.0"
+    version = "3.0.1"
     entity = {
         "type": "sample",
     }
@@ -515,8 +515,11 @@ class WorkflowCUTnRUN(Process):
         )
 
         if inputs.peak_calling:
+            # MACS2 computes library complexity (NRF, PBC1, PBC2) before it
+            # removes duplicates itself, so it needs the alignment before
+            # duplicates are marked or removed.
             input_peak_calling = {
-                "case": deduplicate_alignment,
+                "case": species_alignment,
                 "tagalign": True,
             }
 
