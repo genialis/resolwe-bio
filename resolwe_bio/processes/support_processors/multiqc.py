@@ -112,20 +112,37 @@ def parse_macs2_qc_report(report):
     return df.to_dict(orient="records")[0]
 
 
+def get_table_headers(data: dict, float_format: str) -> dict:
+    """Get MultiQC table headers that set the format of float columns.
+
+    MultiQC 1.22 and later ignore a table-wide ``format`` in ``pconfig``
+    and show floats with one decimal place, so the format is set on each
+    column instead. MultiQC shows only the columns that have a header, so
+    every column in ``data`` gets one, in the order it first appears.
+    """
+    headers: dict[str, dict[str, str]] = {}
+    for sample_data in data.values():
+        for column, value in sample_data.items():
+            header = headers.setdefault(column, {})
+            if isinstance(value, float):
+                header["format"] = float_format
+    return headers
+
+
 def create_prepeak_table(sample_names, reports):
     """Prepare MACS2 pre-peak MultiQC table."""
+    data = {
+        sample_name: parse_macs2_qc_report(report)
+        for sample_name, report in zip(sample_names, reports)
+    }
     prepeak_qc_json = {
-        "pconfig": {"format": "{:,.2f}"},
         "id": "chip_seq_prepeak_qc",
         "section_name": "MACS2 pre-peak QC",
         "plot_type": "table",
         "file_format": "json",
-        "data": {},
+        "headers": get_table_headers(data, float_format="{:,.2f}"),
+        "data": data,
     }
-
-    for sample_name, report in zip(sample_names, reports):
-        report_data = parse_macs2_qc_report(report)
-        prepeak_qc_json["data"][sample_name] = report_data
 
     with open("chipseq_prepeak_qc_mqc.json", "w") as out_file:
         json.dump(prepeak_qc_json, out_file)
@@ -133,18 +150,18 @@ def create_prepeak_table(sample_names, reports):
 
 def create_postpeak_table(sample_names, reports):
     """Prepare MACS2 post-peak MultiQC table."""
+    data = {
+        sample_name: parse_macs2_qc_report(report)
+        for sample_name, report in zip(sample_names, reports)
+    }
     postpeak_qc_json = {
-        "pconfig": {"format": "{:,.2f}"},
         "id": "chip_seq_postpeak_qc",
         "section_name": "MACS2 post-peak QC",
         "plot_type": "table",
         "file_format": "json",
-        "data": {},
+        "headers": get_table_headers(data, float_format="{:,.2f}"),
+        "data": data,
     }
-
-    for sample_name, report in zip(sample_names, reports):
-        report_data = parse_macs2_qc_report(report)
-        postpeak_qc_json["data"][sample_name] = report_data
 
     with open("chipseq_postpeak_qc_mqc.json", "w") as out_file:
         json.dump(postpeak_qc_json, out_file)
@@ -662,7 +679,7 @@ class MultiQC(Process):
     }
     category = "QC"
     data_name = "MultiQC report"
-    version = "1.28.3"
+    version = "1.28.4"
     persistence = Persistence.CACHED
 
     class Input:
