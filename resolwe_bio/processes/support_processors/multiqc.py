@@ -347,18 +347,18 @@ def parse_nanostring_report(report):
 
 def create_nanostring_table(sample_names, reports):
     """Prepare Nanostring Sample QC MultiQC table."""
+    data = {
+        sample_name: parse_nanostring_report(report)
+        for sample_name, report in zip(sample_names, reports)
+    }
     sample_qc_json = {
-        "pconfig": {"format": "{:,.2f}"},
         "id": "nanostring_sample_qc",
         "section_name": "Nanostring sample QC",
         "plot_type": "table",
         "file_format": "json",
-        "data": {},
+        "headers": get_table_headers(data, float_format="{:,.2f}"),
+        "data": data,
     }
-
-    for sample_name, report in zip(sample_names, reports):
-        report_data = parse_nanostring_report(report)
-        sample_qc_json["data"][sample_name] = report_data
 
     with open("nanostring_sample_qc_mqc.json", "w") as out_file:
         json.dump(sample_qc_json, out_file)
@@ -373,18 +373,26 @@ def parse_lane_attributes(report):
 
 def create_lane_table(sample_names, reports):
     """Prepare Nanostring lane attributes MultiQC table."""
+    data = {
+        sample_name: parse_lane_attributes(report)
+        for sample_name, report in zip(sample_names, reports)
+    }
+    # The attributes are strings, but MultiQC parses the numeric ones and
+    # rounds floats to one decimal place. Format every column as is.
+    headers = {
+        column: {"format": "{}"}
+        for sample_data in data.values()
+        for column in sample_data
+    }
     lane_json = {
-        "pconfig": {"format": "{}", "scale": False},
+        "pconfig": {"scale": False},
         "id": "nanostring_lane_attributes",
         "section_name": "Nanostring lane attributes",
         "plot_type": "table",
         "file_format": "json",
-        "data": {},
+        "headers": headers,
+        "data": data,
     }
-
-    for sample_name, report in zip(sample_names, reports):
-        report_data = parse_lane_attributes(report)
-        lane_json["data"][sample_name] = report_data
 
     with open("nanostring_lane_attributes_mqc.json", "w") as out_file:
         json.dump(lane_json, out_file)
@@ -679,7 +687,7 @@ class MultiQC(Process):
     }
     category = "QC"
     data_name = "MultiQC report"
-    version = "1.28.4"
+    version = "1.28.5"
     persistence = Persistence.CACHED
 
     class Input:
