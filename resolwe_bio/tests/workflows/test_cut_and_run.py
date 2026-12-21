@@ -54,6 +54,14 @@ class CutAndRunTestCase(BioProcessTestCase):
         for data in Data.objects.all():
             self.assertStatus(data, Data.STATUS_DONE)
 
+        # Untrimmed reads from short fragments run into the adapter and fail to
+        # align end-to-end, so the spike-in alignment needs the trimmed reads.
+        trimmed_reads = Data.objects.get(process__slug="trimgalore-paired")
+        spikein_alignment = Data.objects.get(
+            process__slug="alignment-bowtie2", name__startswith="Alignment spike-in"
+        )
+        self.assertEqual(spikein_alignment.input["reads"], trimmed_reads.id)
+
         cnr = Data.objects.filter(process__slug="calculate-bigwig").last()
         self.assertFile(
             obj=cnr,

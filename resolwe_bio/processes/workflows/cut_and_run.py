@@ -33,7 +33,7 @@ class WorkflowCUTnRUN(Process):
         "expression-engine": "jinja",
     }
     data_name = "{{ reads|name|default('?') }}"
-    version = "3.0.0"
+    version = "3.0.1"
     entity = {
         "type": "sample",
     }
@@ -460,7 +460,7 @@ class WorkflowCUTnRUN(Process):
         ):
             input_alignment_spikein = {
                 "genome": inputs.alignment_options.spikein_genome,
-                "reads": reads,
+                "reads": preprocessed_reads,
                 "mode": inputs.alignment_options.alignment_mode,
                 "speed": inputs.alignment_options.speed,
                 "PE_options": {

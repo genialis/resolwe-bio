@@ -21,6 +21,11 @@ Fixed
 -----
 - Pin ``isort`` below version 10 so that its pre-releases, which CI
   installs, do not change the import order that the linters check
+- Align trimmed reads to the spike-in genome in ``workflow-cutnrun``, as
+  to the species genome. With untrimmed reads, the default end-to-end
+  mode could not align many reads from fragments shorter than the read
+  length, as they run into the adapter. Spike-in normalization factors
+  and normalized bigWig files change
 
 
 ===================
