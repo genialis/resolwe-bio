@@ -54,6 +54,14 @@ class CutAndRunTestCase(BioProcessTestCase):
         for data in Data.objects.all():
             self.assertStatus(data, Data.STATUS_DONE)
 
+        # Library complexity metrics are only meaningful when MACS2 gets the
+        # alignment before duplicates are marked or removed.
+        species_alignment = Data.objects.get(
+            process__slug="alignment-bowtie2", name__startswith="Alignment species"
+        )
+        macs2 = Data.objects.get(process__slug="macs2-callpeak")
+        self.assertEqual(macs2.input["case"], species_alignment.id)
+
         cnr = Data.objects.filter(process__slug="calculate-bigwig").last()
         self.assertFile(
             obj=cnr,

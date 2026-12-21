@@ -21,6 +21,14 @@ Fixed
 -----
 - Pin ``isort`` below version 10 so that its pre-releases, which CI
   installs, do not change the import order that the linters check
+- Pass the alignment before duplicate marking to ``macs2-callpeak`` in
+  ``workflow-cutnrun``. MACS2 dropped the already marked duplicates
+  before computing library complexity, so NRF and PBC1 were close to 1
+  and PBC2 could reach millions. ``PERCENT_DUPLICATION`` in the pre-peak
+  QC report also changes, and ``TOTAL_READS``, ``MAPPED_READS`` and
+  ``MAPPED_PERCENTAGE`` now come from the bowtie2 report, so these
+  columns cannot be compared with reports from earlier versions of the
+  workflow
 
 
 ===================
