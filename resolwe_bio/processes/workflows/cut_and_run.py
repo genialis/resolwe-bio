@@ -545,6 +545,7 @@ class WorkflowCUTnRUN(Process):
                     slug="macs2-callpeak",
                 ),
                 input=input_peak_calling,
+                name=f"MACS2 peaks ({inputs.reads.name})",
             )
 
             input_chipqc = {
