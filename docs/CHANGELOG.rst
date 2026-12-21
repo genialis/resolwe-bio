@@ -21,6 +21,13 @@ Fixed
 -----
 - Pin ``isort`` below version 10 so that its pre-releases, which CI
   installs, do not change the import order that the linters check
+- Show MACS2 pre-peak and post-peak QC metrics with two decimal places
+  in the ``multiqc`` report, as MultiQC 1.22 and later ignore the
+  table-wide number format and round them to one decimal place
+- Show Nanostring sample QC metrics with two decimal places and lane
+  attributes as they are in the lane report in the ``multiqc`` report.
+  MultiQC 1.22 and later ignore the table-wide number format and round
+  floats in both tables to one decimal place
 
 
 ===================

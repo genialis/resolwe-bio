@@ -112,20 +112,37 @@ def parse_macs2_qc_report(report):
     return df.to_dict(orient="records")[0]
 
 
+def get_table_headers(data: dict, float_format: str) -> dict:
+    """Get MultiQC table headers that set the format of float columns.
+
+    MultiQC 1.22 and later ignore a table-wide ``format`` in ``pconfig``
+    and show floats with one decimal place, so the format is set on each
+    column instead. MultiQC shows only the columns that have a header, so
+    every column in ``data`` gets one, in the order it first appears.
+    """
+    headers: dict[str, dict[str, str]] = {}
+    for sample_data in data.values():
+        for column, value in sample_data.items():
+            header = headers.setdefault(column, {})
+            if isinstance(value, float):
+                header["format"] = float_format
+    return headers
+
+
 def create_prepeak_table(sample_names, reports):
     """Prepare MACS2 pre-peak MultiQC table."""
+    data = {
+        sample_name: parse_macs2_qc_report(report)
+        for sample_name, report in zip(sample_names, reports)
+    }
     prepeak_qc_json = {
-        "pconfig": {"format": "{:,.2f}"},
         "id": "chip_seq_prepeak_qc",
         "section_name": "MACS2 pre-peak QC",
         "plot_type": "table",
         "file_format": "json",
-        "data": {},
+        "headers": get_table_headers(data, float_format="{:,.2f}"),
+        "data": data,
     }
-
-    for sample_name, report in zip(sample_names, reports):
-        report_data = parse_macs2_qc_report(report)
-        prepeak_qc_json["data"][sample_name] = report_data
 
     with open("chipseq_prepeak_qc_mqc.json", "w") as out_file:
         json.dump(prepeak_qc_json, out_file)
@@ -133,18 +150,18 @@ def create_prepeak_table(sample_names, reports):
 
 def create_postpeak_table(sample_names, reports):
     """Prepare MACS2 post-peak MultiQC table."""
+    data = {
+        sample_name: parse_macs2_qc_report(report)
+        for sample_name, report in zip(sample_names, reports)
+    }
     postpeak_qc_json = {
-        "pconfig": {"format": "{:,.2f}"},
         "id": "chip_seq_postpeak_qc",
         "section_name": "MACS2 post-peak QC",
         "plot_type": "table",
         "file_format": "json",
-        "data": {},
+        "headers": get_table_headers(data, float_format="{:,.2f}"),
+        "data": data,
     }
-
-    for sample_name, report in zip(sample_names, reports):
-        report_data = parse_macs2_qc_report(report)
-        postpeak_qc_json["data"][sample_name] = report_data
 
     with open("chipseq_postpeak_qc_mqc.json", "w") as out_file:
         json.dump(postpeak_qc_json, out_file)
@@ -330,18 +347,18 @@ def parse_nanostring_report(report):
 
 def create_nanostring_table(sample_names, reports):
     """Prepare Nanostring Sample QC MultiQC table."""
+    data = {
+        sample_name: parse_nanostring_report(report)
+        for sample_name, report in zip(sample_names, reports)
+    }
     sample_qc_json = {
-        "pconfig": {"format": "{:,.2f}"},
         "id": "nanostring_sample_qc",
         "section_name": "Nanostring sample QC",
         "plot_type": "table",
         "file_format": "json",
-        "data": {},
+        "headers": get_table_headers(data, float_format="{:,.2f}"),
+        "data": data,
     }
-
-    for sample_name, report in zip(sample_names, reports):
-        report_data = parse_nanostring_report(report)
-        sample_qc_json["data"][sample_name] = report_data
 
     with open("nanostring_sample_qc_mqc.json", "w") as out_file:
         json.dump(sample_qc_json, out_file)
@@ -356,18 +373,26 @@ def parse_lane_attributes(report):
 
 def create_lane_table(sample_names, reports):
     """Prepare Nanostring lane attributes MultiQC table."""
+    data = {
+        sample_name: parse_lane_attributes(report)
+        for sample_name, report in zip(sample_names, reports)
+    }
+    # The attributes are strings, but MultiQC parses the numeric ones and
+    # rounds floats to one decimal place. Format every column as is.
+    headers = {
+        column: {"format": "{}"}
+        for sample_data in data.values()
+        for column in sample_data
+    }
     lane_json = {
-        "pconfig": {"format": "{}", "scale": False},
+        "pconfig": {"scale": False},
         "id": "nanostring_lane_attributes",
         "section_name": "Nanostring lane attributes",
         "plot_type": "table",
         "file_format": "json",
-        "data": {},
+        "headers": headers,
+        "data": data,
     }
-
-    for sample_name, report in zip(sample_names, reports):
-        report_data = parse_lane_attributes(report)
-        lane_json["data"][sample_name] = report_data
 
     with open("nanostring_lane_attributes_mqc.json", "w") as out_file:
         json.dump(lane_json, out_file)
@@ -662,7 +687,7 @@ class MultiQC(Process):
     }
     category = "QC"
     data_name = "MultiQC report"
-    version = "1.28.3"
+    version = "1.28.5"
     persistence = Persistence.CACHED
 
     class Input:
